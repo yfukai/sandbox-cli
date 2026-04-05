@@ -1,0 +1,63 @@
+project: hp1_analysis
+description: ''
+container:
+  cuda: true
+  base_image: null
+  gpu:
+    count: 1
+    device_ids: null
+  user: sandbox
+  uid: 1000
+  gid: 1000
+  resources:
+    memory: 16g
+    cpus: '4'
+    shm_size: 2g
+pixi:
+  channels:
+  - conda-forge
+  packages:
+  - python >=3.12
+  - numpy
+  - pandas
+  - scikit-image
+  pip_packages:
+  - llm>=0.19
+mounts:
+  emsa:
+    host: /data/emsa
+    mode: ro
+    description: EMSA gels
+  nas:
+    host: /mnt/nas/shared
+    mode: ro
+    description: ''
+network:
+  mode: allowlist
+  allow:
+  - pypi.org
+  - files.pythonhosted.org
+  - conda.anaconda.org
+  - github.com
+  - api.github.com
+  - objects.githubusercontent.com
+  - api.anthropic.com
+  - eutils.ncbi.nlm.nih.gov
+claude:
+  max_runtime_min: 30
+  allow_pip_install: true
+  allow_pixi_add: true
+  forbidden_commands:
+  - rm -rf /
+  - rm -rf /input
+  - chmod 777
+  - curl * | bash
+  - wget * | bash
+paths:
+  compose: docker-compose.yml
+  dockerfile: Dockerfile
+  devcontainer: .devcontainer/devcontainer.json
+  claude_md: CLAUDE.md
+  workspace_host: ./.workspace
+  output_host: ./output
+  audit_host: ./audit

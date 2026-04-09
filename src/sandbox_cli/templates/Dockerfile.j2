@@ -23,6 +23,19 @@ RUN groupadd -g {{ container.gid }} {{ container.user }} \
 # -- Install pixi (as root, then available to user) ----------
 RUN curl -fsSL https://pixi.sh/install.sh | bash \
     && mv /root/.pixi/bin/pixi /usr/local/bin/pixi
+{% if claude.skills %}
+
+# -- Install Node.js for Claude Code skills ------------------
+RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm \
+    && rm -rf /var/lib/apt/lists/*
+
+# -- Pre-install Claude Code skills (npm packages) -----------
+RUN npm install -g \
+{% for skill in claude.skills %}
+    {{ skill }}{% if not loop.last %} \{% endif %}
+
+{% endfor %}
+{% endif %}
 
 # -- Directory structure -------------------------------------
 RUN mkdir -p /workspace /output /audit \

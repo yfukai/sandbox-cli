@@ -5,7 +5,8 @@
 # Define allowed domains
 acl allowed_domains dstdomain \
 {% for domain in network.allow %}
-  .{{ domain }} \
+  .{{ domain }}{% if not loop.last %} \{% endif %}
+
 {% endfor %}
 
 # Port ACLs

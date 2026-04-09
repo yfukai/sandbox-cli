@@ -8,7 +8,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from .config import SandboxConfig
 
-TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
+TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
 
 def _env() -> Environment:
@@ -85,6 +85,21 @@ def generate_all(cfg: SandboxConfig, root: Path) -> list[Path]:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(renderer(cfg))
         outputs.append(dest)
+
+    # .gitignore — only write if it doesn't already exist
+    gitignore = root / ".gitignore"
+    if not gitignore.exists():
+        gitignore.write_text(
+            "# sandbox-cli generated directories\n"
+            ".workspace/\n"
+            "output/\n"
+            "audit/\n"
+            "__pycache__/\n"
+            "*.pyc\n"
+            ".pixi/\n"
+            "pixi.lock\n"
+        )
+        outputs.append(gitignore)
 
     # Ensure host-side directories for built-in mounts exist
     for d in (cfg.paths.workspace_host, cfg.paths.output_host, cfg.paths.audit_host):

@@ -5,6 +5,29 @@
 ## Project
 
 {{ description if description else project }}
+{% if claude.model or claude.base_url %}
+
+## Claude Code Router
+{% if claude.model %}
+- **Model**: `{{ claude.model }}`
+{% endif %}
+{% if claude.base_url %}
+- **Base URL**: `{{ claude.base_url }}`
+{% endif %}
+
+`ANTHROPIC_MODEL` / `ANTHROPIC_BASE_URL` are set in the container environment. Claude Code uses them automatically.
+{% endif %}
+{% if claude.skills %}
+
+## Available Skills
+
+The following Claude Code skills are pre-installed in this sandbox:
+{% for skill in claude.skills %}
+- `{{ skill }}`
+{% endfor %}
+
+Invoke them with `/skill-name` in Claude Code.
+{% endif %}
 
 ## Directory Layout
 

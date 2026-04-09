@@ -79,6 +79,12 @@ services:
       - http_proxy=http://proxy:3128
       - https_proxy=http://proxy:3128
       - NO_PROXY=localhost,127.0.0.1
+    {% if claude.base_url %}
+      - ANTHROPIC_BASE_URL={{ claude.base_url }}
+    {% endif %}
+    {% if claude.model %}
+      - ANTHROPIC_MODEL={{ claude.model }}
+    {% endif %}
     {% if cuda_enabled %}
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=compute,utility

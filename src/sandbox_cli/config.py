@@ -94,6 +94,9 @@ class ClaudeConfig(BaseModel):
             "wget * | bash",
         ]
     )
+    model: str | None = None      # e.g. "claude-opus-4-5" → ANTHROPIC_MODEL env var
+    base_url: str | None = None   # e.g. "http://localhost:3000" → ANTHROPIC_BASE_URL env var
+    skills: list[str] = Field(default_factory=list)  # npm packages pre-installed in container
 
 
 class PathsConfig(BaseModel):

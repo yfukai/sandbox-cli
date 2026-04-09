@@ -1,0 +1,8 @@
+task_id: test_task
+description: A minimal test task
+inputs:
+  - mydata
+outputs:
+  - test_task/result.csv
+prompt: "List files in /input/mydata and save a summary to /output/test_task/result.csv"
+max_runtime_min: 5

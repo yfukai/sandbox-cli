@@ -1,0 +1,39 @@
+# ── Python ──────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.eggs/
+
+# ── Test / lint caches ───────────────────────────────────────
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ── Sandbox-generated files (from example sandbox.yaml) ──────
+# These are rendered by `sandbox build` and should not be committed.
+Dockerfile
+docker-compose.yml
+squid.conf
+pixi.toml
+pixi.lock
+.devcontainer/
+
+# ── Sandbox runtime directories ──────────────────────────────
+.workspace/
+output/
+audit/
+
+# ── macOS ────────────────────────────────────────────────────
+.DS_Store
+
+# ── Env / secrets ────────────────────────────────────────────
+.env
+.env.*

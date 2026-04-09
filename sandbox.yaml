@@ -23,6 +23,7 @@ pixi:
   - scikit-image
   pip_packages:
   - llm>=0.19
+  - requests
 mounts:
   emsa:
     host: /data/emsa
@@ -53,6 +54,10 @@ claude:
   - chmod 777
   - curl * | bash
   - wget * | bash
+  model: claude-opus-4-5
+  base_url: http://router.example.com:3000
+  skills:
+  - '@anthropic-ai/skill-pdf'
 paths:
   compose: docker-compose.yml
   dockerfile: Dockerfile

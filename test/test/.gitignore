@@ -1,8 +1,0 @@
-# sandbox-cli generated directories
-.workspace/
-output/
-audit/
-__pycache__/
-*.pyc
-.pixi/
-pixi.lock

@@ -57,6 +57,13 @@ def _load() -> tuple[SandboxConfig, Path]:
     return load_config(p), p
 
 
+def _compose_cmd() -> list[str]:
+    """Return the base command for docker compose, detecting plugin vs standalone."""
+    if shutil.which("docker-compose"):
+        return ["docker-compose"]
+    return ["docker", "compose"]
+
+
 def _save_and_echo(cfg: SandboxConfig, path: Path) -> None:
     save_config(cfg, path)
     typer.echo(f"Updated {path}")
@@ -158,12 +165,12 @@ def build():
 @app.command()
 def up(
     detach: Annotated[bool, typer.Option("--detach", "-d", help="Run in background")] = False,
-    build_flag: Annotated[bool, typer.Option("--build", help="Rebuild image before starting")] = True,
+    build_flag: Annotated[bool, typer.Option("--build/--no-build", help="Rebuild image before starting")] = True,
 ):
     """Start the sandbox container (wraps docker compose up)."""
     cfg, cfg_path = _load()
     root = cfg_path.parent
-    cmd = ["docker", "compose", "-f", str(root / cfg.paths.compose), "up"]
+    cmd = [*_compose_cmd(), "-f", str(root / cfg.paths.compose), "up"]
     if build_flag:
         cmd.append("--build")
     if detach:
@@ -177,7 +184,7 @@ def down():
     cfg, cfg_path = _load()
     root = cfg_path.parent
     subprocess.run(
-        ["docker", "compose", "-f", str(root / cfg.paths.compose), "down"],
+        [*_compose_cmd(), "-f", str(root / cfg.paths.compose), "down"],
         cwd=str(root),
     )
 
@@ -378,7 +385,7 @@ def run(
 
     result = subprocess.run(
         [
-            "docker", "compose",
+            *_compose_cmd(),
             "-f", str(root / cfg.paths.compose),
             "exec", "sandbox",
             "claude",
@@ -417,7 +424,7 @@ def shell():
     """Open an interactive shell inside the running sandbox container."""
     cfg, cfg_path = _load()
     subprocess.run(
-        ["docker", "compose", "-f", str(cfg_path.parent / cfg.paths.compose),
+        [*_compose_cmd(), "-f", str(cfg_path.parent / cfg.paths.compose),
          "exec", "sandbox", "bash"],
         cwd=str(cfg_path.parent),
     )

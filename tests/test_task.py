@@ -82,7 +82,7 @@ def test_run_invokes_docker_compose_exec(project_dir, tmp_path):
     assert "completed" in result.output
     # Verify claude was invoked via docker compose exec
     call_args = mock_run.call_args[0][0]
-    assert "docker" in call_args
+    assert any("docker" in arg for arg in call_args)
     assert "exec" in call_args
     assert "claude" in call_args
     assert "--dangerously-skip-permissions" in call_args

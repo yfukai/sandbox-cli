@@ -27,10 +27,12 @@ sandbox mount add /mnt/nas/shared       --name nas_shared --mode ro
 sandbox network add eutils.ncbi.nlm.nih.gov
 sandbox network add rest.uniprot.org
 
-# 4. Add packages
-sandbox pixi add scikit-image
-sandbox pixi add aicsimageio
-sandbox pixi add "llm>=0.19" --pip
+# 4. Edit pixi.toml to add packages (user-owned, not managed by sandbox-cli)
+#    A minimal starter is created by `sandbox init`. Add deps with the pixi CLI
+#    or by editing pixi.toml directly — the full pixi.toml format is supported,
+#    including git dependencies, URL sources, and feature flags.
+pixi add scikit-image aicsimageio
+pixi add --pypi "llm>=0.19"
 
 # 5. Regenerate container config
 sandbox build
@@ -54,10 +56,12 @@ sandbox up -d
 | `sandbox network add <domain>` | Add domain to allowlist |
 | `sandbox network rm <domain>` | Remove domain from allowlist |
 | `sandbox network ls` | List allowed domains |
-| `sandbox pixi add <pkg>` | Add conda package |
-| `sandbox pixi add <pkg> --pip` | Add pip package |
-| `sandbox pixi rm <pkg>` | Remove package |
-| `sandbox pixi ls` | List packages |
+| `sandbox shell` | Open a shell inside the running container |
+| `sandbox run <task.yaml>` | Run a task via Claude Code inside the container |
+| `sandbox logs [--proxy|--audit]` | Show proxy/audit logs |
+
+Python packages are managed via `pixi.toml` directly (or with the `pixi` CLI).
+`sandbox init` writes a minimal starter; `sandbox build` never overwrites it.
 
 ## Directory Layout (inside container)
 
@@ -70,9 +74,14 @@ sandbox up -d
 
 ## Configuration
 
-All settings live in `sandbox.yaml`. The CLI modifies this file and
-regenerates container configuration from it. See the generated file
-for all available options.
+Container settings (mounts, network allowlist, CUDA, skills, router) live in
+`sandbox.yaml` and are managed via the CLI. Python dependencies live in
+`pixi.toml` and are managed with `pixi` directly — the full pixi.toml format
+is supported (conda deps, PyPI deps, git sources, feature flags, etc.).
+
+`sandbox build` regenerates the Dockerfile, docker-compose.yml,
+devcontainer.json, and CLAUDE.md from `sandbox.yaml`. It does **not** touch
+`pixi.toml`; your edits there are preserved across rebuilds.
 
 ## Using as a Dev Container
 

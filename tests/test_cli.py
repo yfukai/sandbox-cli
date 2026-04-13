@@ -112,34 +112,30 @@ def test_network_ls(project_dir):
     assert "api.anthropic.com" in result.output
 
 
-# ── pixi ─────────────────────────────────────────────────────
+# ── pixi.toml (user-owned) ───────────────────────────────────
 
-def test_pixi_add_conda(project_dir):
-    result = runner.invoke(app, ["pixi", "add", "scipy"])
+def test_init_creates_starter_pixi_toml(project_dir):
+    pixi_toml = project_dir / "pixi.toml"
+    assert pixi_toml.exists()
+    content = pixi_toml.read_text()
+    assert "[project]" in content
+    assert 'python = ">=3.12"' in content
+
+
+def test_init_does_not_overwrite_existing_pixi_toml(tmp_path):
+    d = tmp_path / "proj"
+    d.mkdir()
+    (d / "pixi.toml").write_text("# user content\n")
+    result = runner.invoke(app, ["init", "proj", "--dir", str(d)])
     assert result.exit_code == 0
-    cfg = load_config(project_dir / "sandbox.yaml")
-    assert "scipy" in cfg.pixi.packages
+    assert (d / "pixi.toml").read_text() == "# user content\n"
 
 
-def test_pixi_add_pip(project_dir):
-    result = runner.invoke(app, ["pixi", "add", "requests", "--pip"])
+def test_build_warns_when_pixi_toml_missing(project_dir):
+    (project_dir / "pixi.toml").unlink()
+    result = runner.invoke(app, ["build"])
     assert result.exit_code == 0
-    cfg = load_config(project_dir / "sandbox.yaml")
-    assert "requests" in cfg.pixi.pip_packages
-
-
-def test_pixi_rm(project_dir):
-    runner.invoke(app, ["pixi", "add", "scipy"])
-    result = runner.invoke(app, ["pixi", "rm", "scipy"])
-    assert result.exit_code == 0
-    cfg = load_config(project_dir / "sandbox.yaml")
-    assert "scipy" not in cfg.pixi.packages
-
-
-def test_pixi_ls(project_dir):
-    result = runner.invoke(app, ["pixi", "ls"])
-    assert result.exit_code == 0
-    assert "python" in result.output
+    assert "pixi.toml not found" in result.output
 
 
 # ── claude router ────────────────────────────────────────────

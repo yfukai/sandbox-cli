@@ -22,7 +22,6 @@ def test_minimal_config_loads_with_defaults(minimal_yaml):
     assert cfg.container.effective_base_image == "ubuntu:24.04"
     assert cfg.network.mode == "allowlist"
     assert "api.anthropic.com" in cfg.network.allow
-    assert cfg.pixi.packages == ["python >=3.12", "numpy", "pandas"]
     assert cfg.claude.max_runtime_min == 30
 
 
@@ -33,7 +32,6 @@ def test_config_round_trip(tmp_path, minimal_cfg):
     assert loaded.project == minimal_cfg.project
     assert loaded.container.cuda == minimal_cfg.container.cuda
     assert loaded.network.allow == minimal_cfg.network.allow
-    assert loaded.pixi.packages == minimal_cfg.pixi.packages
 
 
 def test_cuda_true_selects_nvidia_image():

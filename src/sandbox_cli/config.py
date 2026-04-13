@@ -52,14 +52,6 @@ class ContainerConfig(BaseModel):
         return "12.6.3"
 
 
-class PixiConfig(BaseModel):
-    channels: list[str] = Field(default_factory=lambda: ["conda-forge"])
-    packages: list[str] = Field(
-        default_factory=lambda: ["python >=3.12", "numpy", "pandas"]
-    )
-    pip_packages: list[str] = Field(default_factory=list)
-
-
 class MountEntry(BaseModel):
     host: str
     mode: Literal["ro", "rw"] = "ro"
@@ -113,7 +105,6 @@ class SandboxConfig(BaseModel):
     project: str
     description: str = ""
     container: ContainerConfig = Field(default_factory=ContainerConfig)
-    pixi: PixiConfig = Field(default_factory=PixiConfig)
     mounts: dict[str, MountEntry] = Field(default_factory=dict)
     network: NetworkConfig = Field(default_factory=NetworkConfig)
     claude: ClaudeConfig = Field(default_factory=ClaudeConfig)

@@ -15,7 +15,6 @@ from .config import (
     CONFIG_FILENAME,
     ContainerConfig,
     MountEntry,
-    PixiConfig,
     SandboxConfig,
     find_config,
     load_config,
@@ -31,12 +30,10 @@ app = typer.Typer(
 )
 mount_app = typer.Typer(help="Manage data mount points.")
 network_app = typer.Typer(help="Manage network allowlist.")
-pixi_app = typer.Typer(help="Manage pixi packages in sandbox.yaml.")
 claude_app = typer.Typer(help="Manage Claude Code router settings.")
 skill_app = typer.Typer(help="Manage Claude Code skills (npm packages).")
 app.add_typer(mount_app, name="mount")
 app.add_typer(network_app, name="network")
-app.add_typer(pixi_app, name="pixi")
 app.add_typer(claude_app, name="claude")
 app.add_typer(skill_app, name="skill")
 
@@ -69,46 +66,20 @@ def _save_and_echo(cfg: SandboxConfig, path: Path) -> None:
     typer.echo(f"Updated {path}")
 
 
-def _parse_pixi_spec(spec: str) -> tuple[str, str]:
-    """Parse 'package >=1.0' into ('package', '">=1.0"') or ('package', '"*"')."""
-    import re
-    match = re.match(r'^([a-zA-Z0-9_-]+)\s*(.*)', spec)
-    if not match:
-        return spec.strip(), '"*"'
-    name = match.group(1)
-    version = match.group(2).strip()
-    if version:
-        return name, f'"{version}"'
-    return name, '"*"'
-
-
-def _generate_pixi_toml(cfg: SandboxConfig, root: Path) -> Path:
-    """Generate pixi.toml from sandbox.yaml pixi section."""
-    channels = "\n".join(f'  "{ch}",' for ch in cfg.pixi.channels)
-    deps = "\n".join(
-        f'{name} = {ver}' for name, ver in
-        (_parse_pixi_spec(pkg) for pkg in cfg.pixi.packages)
-    )
-    pip_deps = ""
-    if cfg.pixi.pip_packages:
-        pip_deps = "\n[pypi-dependencies]\n" + "\n".join(
-            f'{name} = {ver}' for name, ver in
-            (_parse_pixi_spec(pkg) for pkg in cfg.pixi.pip_packages)
-        )
-
+def _write_starter_pixi_toml(cfg: SandboxConfig, root: Path) -> Path | None:
+    """Write a minimal pixi.toml if one doesn't already exist. Returns the path if written."""
+    dest = root / "pixi.toml"
+    if dest.exists():
+        return None
     content = f"""\
 [project]
 name = "{cfg.project}"
-channels = [
-{channels}
-]
+channels = ["conda-forge"]
 platforms = ["linux-64"]
 
 [dependencies]
-{deps}
-{pip_deps}
+python = ">=3.12"
 """
-    dest = root / "pixi.toml"
     dest.write_text(content)
     return dest
 
@@ -132,12 +103,13 @@ def init(
     cfg = SandboxConfig(
         project=name,
         container=ContainerConfig(cuda=cuda),
-        pixi=PixiConfig(),
     )
     cfg_path = root / CONFIG_FILENAME
     save_config(cfg, cfg_path)
-    _generate_pixi_toml(cfg, root)
     files = generate_all(cfg, root)
+    starter = _write_starter_pixi_toml(cfg, root)
+    if starter:
+        files.append(starter)
 
     typer.echo(f"Initialized sandbox '{name}' in {root}")
     typer.echo("Generated files:")
@@ -155,8 +127,10 @@ def build():
     """Regenerate Dockerfile, docker-compose.yml, devcontainer.json, and CLAUDE.md."""
     cfg, cfg_path = _load()
     root = cfg_path.parent
-    _generate_pixi_toml(cfg, root)
     files = generate_all(cfg, root)
+    if not (root / "pixi.toml").exists():
+        typer.echo("Warning: pixi.toml not found — container build will fail.", err=True)
+        typer.echo("  Create one manually or run 'pixi init'.", err=True)
     typer.echo("Regenerated:")
     for f in files:
         typer.echo(f"  {f.relative_to(root)}")
@@ -300,59 +274,6 @@ def network_ls():
     typer.echo("Allowed domains:")
     for d in sorted(cfg.network.allow):
         typer.echo(f"  {d}")
-
-
-# ── Pixi subcommands ───────────────────────────────────────
-
-
-@pixi_app.command("add")
-def pixi_add(
-    package: Annotated[str, typer.Argument(help="Package spec to add (e.g. 'scikit-image' or 'pytorch >=2.0')")],
-    pip: Annotated[bool, typer.Option("--pip", help="Add as pip/pypi dependency")] = False,
-):
-    """Add a package to the pixi configuration."""
-    cfg, cfg_path = _load()
-    target = cfg.pixi.pip_packages if pip else cfg.pixi.packages
-    if package in target:
-        typer.echo(f"'{package}' is already listed.")
-        return
-    target.append(package)
-    _save_and_echo(cfg, cfg_path)
-    typer.echo(f"Added '{package}' to {'pip' if pip else 'conda'} packages.")
-    typer.echo("Run 'sandbox build' to regenerate container config.")
-
-
-@pixi_app.command("rm")
-def pixi_rm(
-    package: Annotated[str, typer.Argument(help="Package to remove")],
-):
-    """Remove a package from pixi configuration."""
-    cfg, cfg_path = _load()
-    removed = False
-    if package in cfg.pixi.packages:
-        cfg.pixi.packages.remove(package)
-        removed = True
-    if package in cfg.pixi.pip_packages:
-        cfg.pixi.pip_packages.remove(package)
-        removed = True
-    if not removed:
-        typer.echo(f"'{package}' not found in packages.", err=True)
-        raise typer.Exit(1)
-    _save_and_echo(cfg, cfg_path)
-    typer.echo(f"Removed '{package}'.")
-
-
-@pixi_app.command("ls")
-def pixi_ls():
-    """List configured packages."""
-    cfg, _ = _load()
-    typer.echo("Conda packages:")
-    for p in cfg.pixi.packages:
-        typer.echo(f"  {p}")
-    if cfg.pixi.pip_packages:
-        typer.echo("Pip packages:")
-        for p in cfg.pixi.pip_packages:
-            typer.echo(f"  {p}")
 
 
 # ── run ────────────────────────────────────────────────────

@@ -41,7 +41,6 @@ def _template_vars(cfg: SandboxConfig) -> dict:
         "container": cfg.container,
         "base_image": cfg.container.effective_base_image,
         "cuda_enabled": cfg.container.cuda_enabled,
-        "pixi": cfg.pixi,
         "mounts": mount_list,
         "network": cfg.network,
         "claude": cfg.claude,

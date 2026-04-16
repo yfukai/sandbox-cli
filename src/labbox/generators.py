@@ -1,4 +1,4 @@
-"""Generate Dockerfile, docker-compose.yml, devcontainer.json, CLAUDE.md from SandboxConfig."""
+"""Generate Dockerfile, docker-compose.yml, devcontainer.json, CLAUDE.md from LabboxConfig."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
 
-from .config import SandboxConfig
+from .config import LabboxConfig
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
@@ -20,7 +20,7 @@ def _env() -> Environment:
     )
 
 
-def _template_vars(cfg: SandboxConfig) -> dict:
+def _template_vars(cfg: LabboxConfig) -> dict:
     """Build the common variable dict passed to every template."""
     # Resolve user-defined mount container paths
     mount_list = []
@@ -48,27 +48,27 @@ def _template_vars(cfg: SandboxConfig) -> dict:
     }
 
 
-def render_dockerfile(cfg: SandboxConfig) -> str:
+def render_dockerfile(cfg: LabboxConfig) -> str:
     return _env().get_template("Dockerfile.j2").render(**_template_vars(cfg))
 
 
-def render_compose(cfg: SandboxConfig) -> str:
+def render_compose(cfg: LabboxConfig) -> str:
     return _env().get_template("docker-compose.j2").render(**_template_vars(cfg))
 
 
-def render_squid_conf(cfg: SandboxConfig) -> str:
+def render_squid_conf(cfg: LabboxConfig) -> str:
     return _env().get_template("squid.conf.j2").render(**_template_vars(cfg))
 
 
-def render_devcontainer(cfg: SandboxConfig) -> str:
+def render_devcontainer(cfg: LabboxConfig) -> str:
     return _env().get_template("devcontainer.json.j2").render(**_template_vars(cfg))
 
 
-def render_claude_md(cfg: SandboxConfig) -> str:
+def render_claude_md(cfg: LabboxConfig) -> str:
     return _env().get_template("CLAUDE.md.j2").render(**_template_vars(cfg))
 
 
-def generate_all(cfg: SandboxConfig, root: Path) -> list[Path]:
+def generate_all(cfg: LabboxConfig, root: Path) -> list[Path]:
     """Render all files and write them under *root*. Returns paths written."""
     outputs: list[Path] = []
 
@@ -89,7 +89,7 @@ def generate_all(cfg: SandboxConfig, root: Path) -> list[Path]:
     gitignore = root / ".gitignore"
     if not gitignore.exists():
         gitignore.write_text(
-            "# sandbox-cli generated directories\n"
+            "# labbox generated directories\n"
             ".workspace/\n"
             "output/\n"
             "audit/\n"

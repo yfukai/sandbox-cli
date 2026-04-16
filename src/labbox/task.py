@@ -1,4 +1,4 @@
-"""Pydantic model for task.yaml — defines a unit of work to run inside the sandbox."""
+"""Pydantic model for task.yaml — defines a unit of work to run inside the labbox."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ from pydantic import BaseModel, Field
 class TaskConfig(BaseModel):
     task_id: str
     description: str = ""
-    inputs: list[str] = Field(default_factory=list)   # required mount names from sandbox.yaml
+    inputs: list[str] = Field(default_factory=list)   # required mount names from labbox.yaml
     outputs: list[str] = Field(default_factory=list)  # expected output paths (relative to /output)
     prompt: str                                        # task instructions for Claude Code
-    max_runtime_min: int | None = None                 # override sandbox claude.max_runtime_min
+    max_runtime_min: int | None = None                 # override labbox claude.max_runtime_min
 
 
 TASK_FILENAME = "task.yaml"

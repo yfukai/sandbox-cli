@@ -17,8 +17,8 @@ build/
 .coverage
 htmlcov/
 
-# ── Sandbox-generated files (from example sandbox.yaml) ──────
-# These are rendered by `sandbox build` and should not be committed.
+# ── Labbox-generated files (from example labbox.yaml) ────────
+# These are rendered by `labbox build` and should not be committed.
 Dockerfile
 docker-compose.yml
 squid.conf
@@ -26,7 +26,7 @@ pixi.toml
 pixi.lock
 .devcontainer/
 
-# ── Sandbox runtime directories ──────────────────────────────
+# ── Labbox runtime directories ──────────────────────────────
 .workspace/
 output/
 audit/

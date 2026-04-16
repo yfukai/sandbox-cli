@@ -7,8 +7,8 @@ import re
 
 import pytest
 
-from sandbox_cli.config import MountEntry, SandboxConfig
-from sandbox_cli.generators import (
+from labbox.config import MountEntry, LabboxConfig
+from labbox.generators import (
     generate_all,
     render_claude_md,
     render_compose,
@@ -20,7 +20,7 @@ from sandbox_cli.generators import (
 
 @pytest.fixture
 def cfg_with_router():
-    cfg = SandboxConfig(project="router_test")
+    cfg = LabboxConfig(project="router_test")
     cfg.claude.model = "claude-opus-4-5"
     cfg.claude.base_url = "http://localhost:3000"
     return cfg
@@ -28,14 +28,14 @@ def cfg_with_router():
 
 @pytest.fixture
 def cfg_with_skills():
-    cfg = SandboxConfig(project="skill_test")
+    cfg = LabboxConfig(project="skill_test")
     cfg.claude.skills = ["@anthropic-ai/skill-pdf", "commit"]
     return cfg
 
 
 @pytest.fixture
 def cfg_with_cuda():
-    cfg = SandboxConfig(project="cuda_test")
+    cfg = LabboxConfig(project="cuda_test")
     cfg.container.cuda = True
     return cfg
 
@@ -138,7 +138,7 @@ def test_devcontainer_is_valid_json(minimal_cfg):
     out = render_devcontainer(minimal_cfg)
     # Must parse as valid JSON (no JSONC comments)
     parsed = json.loads(out)
-    assert parsed["service"] == "sandbox"
+    assert parsed["service"] == "labbox"
 
 
 def test_devcontainer_no_jsonc_comments(minimal_cfg):

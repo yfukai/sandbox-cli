@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "sandbox-cli"
+name = "labbox"
 version = "0.1.0"
 description = "Manage Claude Code research sandbox environments"
 requires-python = ">=3.11"
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-sandbox = "sandbox_cli.cli:main"
+labbox = "labbox.cli:main"
 
 [project.optional-dependencies]
 dev = [
@@ -24,4 +24,4 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/sandbox_cli"]
+packages = ["src/labbox"]

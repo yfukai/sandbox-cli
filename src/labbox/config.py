@@ -1,4 +1,4 @@
-"""Pydantic models for sandbox.yaml and read/write helpers."""
+"""Pydantic models for labbox.yaml and read/write helpers."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ class ContainerConfig(BaseModel):
     cuda: bool | str = False  # True, False, or version like "12.6.3"
     base_image: str | None = None
     gpu: GpuConfig = Field(default_factory=GpuConfig)
-    user: str = "sandbox"
+    user: str = "labbox"
     uid: int = 1000
     gid: int = 1000
     resources: ResourceConfig = Field(default_factory=ResourceConfig)
@@ -101,7 +101,7 @@ class PathsConfig(BaseModel):
     audit_host: str = "./audit"
 
 
-class SandboxConfig(BaseModel):
+class LabboxConfig(BaseModel):
     project: str
     description: str = ""
     container: ContainerConfig = Field(default_factory=ContainerConfig)
@@ -113,11 +113,11 @@ class SandboxConfig(BaseModel):
 
 # ── I/O helpers ─────────────────────────────────────────────
 
-CONFIG_FILENAME = "sandbox.yaml"
+CONFIG_FILENAME = "labbox.yaml"
 
 
 def find_config(start: Path | None = None) -> Path:
-    """Walk up from *start* (default: cwd) looking for sandbox.yaml."""
+    """Walk up from *start* (default: cwd) looking for labbox.yaml."""
     d = (start or Path.cwd()).resolve()
     while True:
         candidate = d / CONFIG_FILENAME
@@ -131,15 +131,15 @@ def find_config(start: Path | None = None) -> Path:
     )
 
 
-def load_config(path: Path | None = None) -> SandboxConfig:
-    """Load and validate sandbox.yaml."""
+def load_config(path: Path | None = None) -> LabboxConfig:
+    """Load and validate labbox.yaml."""
     p = path or find_config()
     raw = yaml.safe_load(p.read_text())
-    return SandboxConfig.model_validate(raw)
+    return LabboxConfig.model_validate(raw)
 
 
-def save_config(cfg: SandboxConfig, path: Path) -> None:
-    """Write sandbox.yaml with human-friendly formatting."""
+def save_config(cfg: LabboxConfig, path: Path) -> None:
+    """Write labbox.yaml with human-friendly formatting."""
     data = cfg.model_dump(mode="json", exclude_defaults=False)
     path.write_text(
         yaml.dump(data, default_flow_style=False, sort_keys=False, allow_unicode=True)

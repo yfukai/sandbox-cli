@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from sandbox_cli.config import (
+from labbox.config import (
     ClaudeConfig,
-    SandboxConfig,
+    LabboxConfig,
     load_config,
     save_config,
 )
@@ -26,7 +26,7 @@ def test_minimal_config_loads_with_defaults(minimal_yaml):
 
 
 def test_config_round_trip(tmp_path, minimal_cfg):
-    p = tmp_path / "sandbox.yaml"
+    p = tmp_path / "labbox.yaml"
     save_config(minimal_cfg, p)
     loaded = load_config(p)
     assert loaded.project == minimal_cfg.project
@@ -35,7 +35,7 @@ def test_config_round_trip(tmp_path, minimal_cfg):
 
 
 def test_cuda_true_selects_nvidia_image():
-    cfg = SandboxConfig(project="gpu_project")
+    cfg = LabboxConfig(project="gpu_project")
     cfg.container.cuda = True
     assert cfg.container.cuda_enabled is True
     assert "nvidia/cuda" in cfg.container.effective_base_image
@@ -43,13 +43,13 @@ def test_cuda_true_selects_nvidia_image():
 
 
 def test_cuda_version_string():
-    cfg = SandboxConfig(project="gpu_project")
+    cfg = LabboxConfig(project="gpu_project")
     cfg.container.cuda = "12.4.1"
     assert "12.4.1" in cfg.container.effective_base_image
 
 
 def test_cuda_false_selects_ubuntu():
-    cfg = SandboxConfig(project="cpu_project")
+    cfg = LabboxConfig(project="cpu_project")
     assert cfg.container.cuda_enabled is False
     assert cfg.container.effective_base_image == "ubuntu:24.04"
 
@@ -66,11 +66,11 @@ def test_claude_skills_defaults_to_empty():
 
 
 def test_model_base_url_skills_round_trip(tmp_path):
-    cfg = SandboxConfig(project="router_project")
+    cfg = LabboxConfig(project="router_project")
     cfg.claude.model = "claude-opus-4-5"
     cfg.claude.base_url = "http://localhost:3000"
     cfg.claude.skills = ["@anthropic-ai/skill-pdf", "commit"]
-    p = tmp_path / "sandbox.yaml"
+    p = tmp_path / "labbox.yaml"
     save_config(cfg, p)
     loaded = load_config(p)
     assert loaded.claude.model == "claude-opus-4-5"

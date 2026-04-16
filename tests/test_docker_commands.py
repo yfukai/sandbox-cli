@@ -8,14 +8,14 @@ from unittest.mock import patch
 import pytest
 from typer.testing import CliRunner
 
-from sandbox_cli.cli import app
+from labbox.cli import app
 
 runner = CliRunner()
 
 
 @pytest.fixture
 def project_dir(tmp_path, monkeypatch):
-    """Initialize a sandbox project, cd into it, and return its path."""
+    """Initialize a labbox project, cd into it, and return its path."""
     d = tmp_path / "test_proj"
     result = runner.invoke(app, ["init", "test_proj", "--dir", str(d)])
     assert result.exit_code == 0, result.output
@@ -107,7 +107,7 @@ def test_shell_invokes_docker_compose_exec_bash(project_dir):
     cmd = mock_run.call_args[0][0]
     _assert_compose_prefix(cmd)
     assert "exec" in cmd
-    assert "sandbox" in cmd
+    assert "labbox" in cmd
     assert "bash" in cmd
 
 

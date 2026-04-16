@@ -1,4 +1,4 @@
-"""sandbox-cli: Manage Claude Code research sandboxes."""
+"""labbox: Manage Claude Code research sandboxes."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from .config import (
     CONFIG_FILENAME,
     ContainerConfig,
     MountEntry,
-    SandboxConfig,
+    LabboxConfig,
     find_config,
     load_config,
     save_config,
@@ -24,7 +24,7 @@ from .generators import generate_all
 from .task import load_task
 
 app = typer.Typer(
-    name="sandbox",
+    name="labbox",
     help="Manage Claude Code research sandbox environments.",
     no_args_is_help=True,
 )
@@ -45,11 +45,11 @@ def _cfg_path() -> Path:
     try:
         return find_config()
     except FileNotFoundError:
-        typer.echo("Error: sandbox.yaml not found. Run 'sandbox init' first.", err=True)
+        typer.echo("Error: labbox.yaml not found. Run 'labbox init' first.", err=True)
         raise typer.Exit(1)
 
 
-def _load() -> tuple[SandboxConfig, Path]:
+def _load() -> tuple[LabboxConfig, Path]:
     p = _cfg_path()
     return load_config(p), p
 
@@ -61,12 +61,12 @@ def _compose_cmd() -> list[str]:
     return ["docker", "compose"]
 
 
-def _save_and_echo(cfg: SandboxConfig, path: Path) -> None:
+def _save_and_echo(cfg: LabboxConfig, path: Path) -> None:
     save_config(cfg, path)
     typer.echo(f"Updated {path}")
 
 
-def _write_starter_pixi_toml(cfg: SandboxConfig, root: Path) -> Path | None:
+def _write_starter_pixi_toml(cfg: LabboxConfig, root: Path) -> Path | None:
     """Write a minimal pixi.toml if one doesn't already exist. Returns the path if written."""
     dest = root / "pixi.toml"
     if dest.exists():
@@ -93,14 +93,14 @@ def init(
     cuda: Annotated[bool, typer.Option(help="Enable CUDA support")] = False,
     directory: Annotated[Optional[str], typer.Option("--dir", "-d", help="Target directory (default: ./{name})")] = None,
 ):
-    """Create a new sandbox project with default configuration."""
+    """Create a new labbox project with default configuration."""
     root = Path(directory or f"./{name}").resolve()
     if root.exists() and (root / CONFIG_FILENAME).exists():
         typer.confirm(f"{root / CONFIG_FILENAME} already exists. Overwrite?", abort=True)
 
     root.mkdir(parents=True, exist_ok=True)
 
-    cfg = SandboxConfig(
+    cfg = LabboxConfig(
         project=name,
         container=ContainerConfig(cuda=cuda),
     )
@@ -111,15 +111,15 @@ def init(
     if starter:
         files.append(starter)
 
-    typer.echo(f"Initialized sandbox '{name}' in {root}")
+    typer.echo(f"Initialized labbox '{name}' in {root}")
     typer.echo("Generated files:")
     for f in files:
         typer.echo(f"  {f.relative_to(root)}")
     typer.echo(f"\nNext steps:")
     typer.echo(f"  cd {root}")
-    typer.echo(f"  sandbox mount add /path/to/data --name my_data")
-    typer.echo(f"  sandbox build")
-    typer.echo(f"  sandbox up")
+    typer.echo(f"  labbox mount add /path/to/data --name my_data")
+    typer.echo(f"  labbox build")
+    typer.echo(f"  labbox up")
 
 
 @app.command()
@@ -141,7 +141,7 @@ def up(
     detach: Annotated[bool, typer.Option("--detach", "-d", help="Run in background")] = False,
     build_flag: Annotated[bool, typer.Option("--build/--no-build", help="Rebuild image before starting")] = True,
 ):
-    """Start the sandbox container (wraps docker compose up)."""
+    """Start the labbox container (wraps docker compose up)."""
     cfg, cfg_path = _load()
     root = cfg_path.parent
     cmd = [*_compose_cmd(), "-f", str(root / cfg.paths.compose), "up"]
@@ -154,7 +154,7 @@ def up(
 
 @app.command()
 def down():
-    """Stop the sandbox container (wraps docker compose down)."""
+    """Stop the labbox container (wraps docker compose down)."""
     cfg, cfg_path = _load()
     root = cfg_path.parent
     subprocess.run(
@@ -165,7 +165,7 @@ def down():
 
 @app.command()
 def status():
-    """Show current sandbox configuration summary."""
+    """Show current labbox configuration summary."""
     cfg, cfg_path = _load()
     typer.echo(f"Project:    {cfg.project}")
     typer.echo(f"Config:     {cfg_path}")
@@ -204,7 +204,7 @@ def mount_add(
     cfg.mounts[name] = MountEntry(host=str(host), mode=mode, description=description)
     _save_and_echo(cfg, cfg_path)
     typer.echo(f"Added mount: {name} ({host} → /input/{name}, {mode})")
-    typer.echo("Run 'sandbox build' to regenerate container config.")
+    typer.echo("Run 'labbox build' to regenerate container config.")
 
 
 @mount_app.command("rm")
@@ -219,7 +219,7 @@ def mount_rm(
     del cfg.mounts[name]
     _save_and_echo(cfg, cfg_path)
     typer.echo(f"Removed mount: {name}")
-    typer.echo("Run 'sandbox build' to regenerate container config.")
+    typer.echo("Run 'labbox build' to regenerate container config.")
 
 
 @mount_app.command("ls")
@@ -227,7 +227,7 @@ def mount_ls():
     """List all data mount points."""
     cfg, _ = _load()
     if not cfg.mounts:
-        typer.echo("No user-defined mounts. Use 'sandbox mount add' to add one.")
+        typer.echo("No user-defined mounts. Use 'labbox mount add' to add one.")
         return
     typer.echo(f"{'Name':<20} {'Host Path':<40} {'Container':<25} {'Mode':<4}")
     typer.echo("─" * 90)
@@ -250,7 +250,7 @@ def network_add(
     cfg.network.allow.append(domain)
     _save_and_echo(cfg, cfg_path)
     typer.echo(f"Added '{domain}' to allowlist.")
-    typer.echo("Run 'sandbox build' to regenerate container config.")
+    typer.echo("Run 'labbox build' to regenerate container config.")
 
 
 @network_app.command("rm")
@@ -283,7 +283,7 @@ def network_ls():
 def run(
     task_file: Annotated[str, typer.Argument(help="Path to task.yaml")] = "task.yaml",
 ):
-    """Run a task.yaml inside the running sandbox container via Claude Code."""
+    """Run a task.yaml inside the running labbox container via Claude Code."""
     cfg, cfg_path = _load()
     root = cfg_path.parent
     task_path = Path(task_file)
@@ -295,10 +295,10 @@ def run(
 
     task = load_task(task_path)
 
-    # Validate required input mounts exist in sandbox config
+    # Validate required input mounts exist in labbox config
     missing = [inp for inp in task.inputs if inp not in cfg.mounts]
     if missing:
-        typer.echo(f"Error: required input mounts not defined in sandbox.yaml: {missing}", err=True)
+        typer.echo(f"Error: required input mounts not defined in labbox.yaml: {missing}", err=True)
         raise typer.Exit(1)
 
     timeout_min = task.max_runtime_min or cfg.claude.max_runtime_min
@@ -308,7 +308,7 @@ def run(
         [
             *_compose_cmd(),
             "-f", str(root / cfg.paths.compose),
-            "exec", "sandbox",
+            "exec", "labbox",
             "claude",
             "--dangerously-skip-permissions",
             "--print",
@@ -342,11 +342,11 @@ def run(
 
 @app.command()
 def shell():
-    """Open an interactive shell inside the running sandbox container."""
+    """Open an interactive shell inside the running labbox container."""
     cfg, cfg_path = _load()
     subprocess.run(
         [*_compose_cmd(), "-f", str(cfg_path.parent / cfg.paths.compose),
-         "exec", "sandbox", "bash"],
+         "exec", "labbox", "bash"],
         cwd=str(cfg_path.parent),
     )
 
@@ -448,7 +448,7 @@ def claude_set_model(
     cfg.claude.model = model
     _save_and_echo(cfg, cfg_path)
     typer.echo(f"Set model: {model}")
-    typer.echo("Run 'sandbox build' to regenerate container config.")
+    typer.echo("Run 'labbox build' to regenerate container config.")
 
 
 @claude_app.command("set-url")
@@ -465,10 +465,10 @@ def claude_set_url(
     if host and host not in ("localhost", "127.0.0.1") and host not in cfg.network.allow:
         typer.echo(
             f"Warning: '{host}' is not in the network allowlist. "
-            f"Run: sandbox network add {host}",
+            f"Run: labbox network add {host}",
             err=True,
         )
-    typer.echo("Run 'sandbox build' to regenerate container config.")
+    typer.echo("Run 'labbox build' to regenerate container config.")
 
 
 @claude_app.command("clear-model")
@@ -512,8 +512,8 @@ def skill_enable(
     cfg.claude.skills.append(package)
     _save_and_echo(cfg, cfg_path)
     typer.echo(f"Enabled skill: {package}")
-    typer.echo("Note: skills are installed during 'docker build' using the host network — no sandbox allowlist entry needed.")
-    typer.echo("Run 'sandbox build' to regenerate Dockerfile, then rebuild the image.")
+    typer.echo("Note: skills are installed during 'docker build' using the host network — no labbox allowlist entry needed.")
+    typer.echo("Run 'labbox build' to regenerate Dockerfile, then rebuild the image.")
 
 
 @skill_app.command("disable")
@@ -528,7 +528,7 @@ def skill_disable(
     cfg.claude.skills.remove(package)
     _save_and_echo(cfg, cfg_path)
     typer.echo(f"Disabled skill: {package}")
-    typer.echo("Run 'sandbox build' to regenerate Dockerfile, then rebuild the image.")
+    typer.echo("Run 'labbox build' to regenerate Dockerfile, then rebuild the image.")
 
 
 @skill_app.command("ls")
@@ -536,7 +536,7 @@ def skill_ls():
     """List enabled Claude Code skills."""
     cfg, _ = _load()
     if not cfg.claude.skills:
-        typer.echo("No skills enabled. Use 'sandbox skill enable <package>' to add one.")
+        typer.echo("No skills enabled. Use 'labbox skill enable <package>' to add one.")
         return
     typer.echo("Enabled skills:")
     for s in cfg.claude.skills:

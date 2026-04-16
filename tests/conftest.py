@@ -1,4 +1,4 @@
-"""Shared fixtures for sandbox-cli tests."""
+"""Shared fixtures for labbox tests."""
 
 from __future__ import annotations
 
@@ -6,15 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from sandbox_cli.config import ClaudeConfig, SandboxConfig
+from labbox.config import ClaudeConfig, LabboxConfig
 
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
-def minimal_cfg() -> SandboxConfig:
-    return SandboxConfig(project="test_minimal")
+def minimal_cfg() -> LabboxConfig:
+    return LabboxConfig(project="test_minimal")
 
 
 @pytest.fixture

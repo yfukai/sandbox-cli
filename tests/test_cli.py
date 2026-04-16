@@ -8,15 +8,15 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from sandbox_cli.cli import app
-from sandbox_cli.config import load_config
+from labbox.cli import app
+from labbox.config import load_config
 
 runner = CliRunner()
 
 
 @pytest.fixture
 def project_dir(tmp_path, monkeypatch):
-    """Initialize a sandbox project, cd into it, and return its path."""
+    """Initialize a labbox project, cd into it, and return its path."""
     d = tmp_path / "test_proj"
     result = runner.invoke(app, ["init", "test_proj", "--dir", str(d)])
     assert result.exit_code == 0, result.output
@@ -26,10 +26,10 @@ def project_dir(tmp_path, monkeypatch):
 
 # ── init / build ─────────────────────────────────────────────
 
-def test_init_creates_sandbox_yaml(tmp_path):
+def test_init_creates_labbox_yaml(tmp_path):
     result = runner.invoke(app, ["init", "myproj", "--dir", str(tmp_path / "myproj")])
     assert result.exit_code == 0
-    assert (tmp_path / "myproj" / "sandbox.yaml").exists()
+    assert (tmp_path / "myproj" / "labbox.yaml").exists()
 
 
 def test_init_creates_all_files(tmp_path):
@@ -59,7 +59,7 @@ def test_mount_add(project_dir, tmp_path):
         catch_exceptions=False,
     )
     assert result.exit_code == 0
-    cfg = load_config(project_dir / "sandbox.yaml")
+    cfg = load_config(project_dir / "labbox.yaml")
     assert "mydata" in cfg.mounts
     assert cfg.mounts["mydata"].mode == "ro"
 
@@ -78,7 +78,7 @@ def test_mount_rm(project_dir, tmp_path):
     runner.invoke(app, ["mount", "add", str(data_dir), "--name", "mydata", "--force"])
     result = runner.invoke(app, ["mount", "rm", "mydata"])
     assert result.exit_code == 0
-    cfg = load_config(project_dir / "sandbox.yaml")
+    cfg = load_config(project_dir / "labbox.yaml")
     assert "mydata" not in cfg.mounts
 
 
@@ -87,7 +87,7 @@ def test_mount_rm(project_dir, tmp_path):
 def test_network_add(project_dir):
     result = runner.invoke(app, ["network", "add", "example.com"])
     assert result.exit_code == 0
-    cfg = load_config(project_dir / "sandbox.yaml")
+    cfg = load_config(project_dir / "labbox.yaml")
     assert "example.com" in cfg.network.allow
 
 
@@ -102,7 +102,7 @@ def test_network_rm(project_dir):
     runner.invoke(app, ["network", "add", "example.com"])
     result = runner.invoke(app, ["network", "rm", "example.com"])
     assert result.exit_code == 0
-    cfg = load_config(project_dir / "sandbox.yaml")
+    cfg = load_config(project_dir / "labbox.yaml")
     assert "example.com" not in cfg.network.allow
 
 
@@ -143,7 +143,7 @@ def test_build_warns_when_pixi_toml_missing(project_dir):
 def test_claude_set_model(project_dir):
     result = runner.invoke(app, ["claude", "set-model", "claude-opus-4-5"])
     assert result.exit_code == 0
-    cfg = load_config(project_dir / "sandbox.yaml")
+    cfg = load_config(project_dir / "labbox.yaml")
     assert cfg.claude.model == "claude-opus-4-5"
 
 
@@ -151,7 +151,7 @@ def test_claude_set_url_localhost_no_warning(project_dir):
     result = runner.invoke(app, ["claude", "set-url", "http://localhost:3000"])
     assert result.exit_code == 0
     assert "Warning" not in result.output
-    cfg = load_config(project_dir / "sandbox.yaml")
+    cfg = load_config(project_dir / "labbox.yaml")
     assert cfg.claude.base_url == "http://localhost:3000"
 
 
@@ -165,7 +165,7 @@ def test_claude_clear_model(project_dir):
     runner.invoke(app, ["claude", "set-model", "claude-opus-4-5"])
     result = runner.invoke(app, ["claude", "clear-model"])
     assert result.exit_code == 0
-    cfg = load_config(project_dir / "sandbox.yaml")
+    cfg = load_config(project_dir / "labbox.yaml")
     assert cfg.claude.model is None
 
 
@@ -188,7 +188,7 @@ def test_status_shows_router_when_set(project_dir):
 def test_skill_enable(project_dir):
     result = runner.invoke(app, ["skill", "enable", "@anthropic-ai/skill-pdf"])
     assert result.exit_code == 0
-    cfg = load_config(project_dir / "sandbox.yaml")
+    cfg = load_config(project_dir / "labbox.yaml")
     assert "@anthropic-ai/skill-pdf" in cfg.claude.skills
 
 
@@ -203,7 +203,7 @@ def test_skill_disable(project_dir):
     runner.invoke(app, ["skill", "enable", "@anthropic-ai/skill-pdf"])
     result = runner.invoke(app, ["skill", "disable", "@anthropic-ai/skill-pdf"])
     assert result.exit_code == 0
-    cfg = load_config(project_dir / "sandbox.yaml")
+    cfg = load_config(project_dir / "labbox.yaml")
     assert "@anthropic-ai/skill-pdf" not in cfg.claude.skills
 
 

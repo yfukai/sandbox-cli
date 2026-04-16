@@ -1,4 +1,4 @@
-"""Tests for task.py and the sandbox run CLI command."""
+"""Tests for task.py and the labbox run CLI command."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from unittest.mock import patch
 import pytest
 from typer.testing import CliRunner
 
-from sandbox_cli.cli import app
-from sandbox_cli.task import TaskConfig, load_task
+from labbox.cli import app
+from labbox.task import TaskConfig, load_task
 
 runner = CliRunner()
 
@@ -49,7 +49,7 @@ def test_load_task_prompt_required():
         TaskConfig(task_id="missing_prompt")
 
 
-# ── sandbox run CLI ──────────────────────────────────────────
+# ── labbox run CLI ──────────────────────────────────────────
 
 def test_run_missing_task_file(project_dir):
     result = runner.invoke(app, ["run", "nonexistent.yaml"])

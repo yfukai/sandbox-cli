@@ -219,3 +219,48 @@ def test_status_shows_skills_when_set(project_dir):
     result = runner.invoke(app, ["status"])
     assert "Skills" in result.output
     assert "@anthropic-ai/skill-pdf" in result.output
+
+
+# ── runtime ─────────────────────────────────────────────────
+
+def test_init_default_runtime_is_podman(project_dir):
+    cfg = load_config(project_dir / "labbox.yaml")
+    assert cfg.runtime == "podman"
+
+
+def test_init_with_podman_runtime(tmp_path):
+    d = tmp_path / "pod_proj"
+    result = runner.invoke(app, ["init", "pod_proj", "--runtime", "podman", "--dir", str(d)])
+    assert result.exit_code == 0
+    cfg = load_config(d / "labbox.yaml")
+    assert cfg.runtime == "podman"
+
+
+def test_init_rejects_invalid_runtime(tmp_path):
+    d = tmp_path / "bad_rt"
+    result = runner.invoke(app, ["init", "bad_rt", "--runtime", "containerd", "--dir", str(d)])
+    assert result.exit_code != 0
+
+
+def test_runtime_set(project_dir):
+    result = runner.invoke(app, ["runtime", "set", "podman"])
+    assert result.exit_code == 0
+    cfg = load_config(project_dir / "labbox.yaml")
+    assert cfg.runtime == "podman"
+
+
+def test_runtime_set_rejects_invalid(project_dir):
+    result = runner.invoke(app, ["runtime", "set", "containerd"])
+    assert result.exit_code != 0
+
+
+def test_runtime_show(project_dir):
+    result = runner.invoke(app, ["runtime", "show"])
+    assert result.exit_code == 0
+    assert "podman" in result.output
+
+
+def test_status_shows_runtime(project_dir):
+    result = runner.invoke(app, ["status"])
+    assert "Runtime" in result.output
+    assert "podman" in result.output

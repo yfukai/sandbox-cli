@@ -104,6 +104,7 @@ class PathsConfig(BaseModel):
 class LabboxConfig(BaseModel):
     project: str
     description: str = ""
+    runtime: Literal["docker", "podman"] = "podman"
     container: ContainerConfig = Field(default_factory=ContainerConfig)
     mounts: dict[str, MountEntry] = Field(default_factory=dict)
     network: NetworkConfig = Field(default_factory=NetworkConfig)

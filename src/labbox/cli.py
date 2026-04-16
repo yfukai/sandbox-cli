@@ -32,10 +32,12 @@ mount_app = typer.Typer(help="Manage data mount points.")
 network_app = typer.Typer(help="Manage network allowlist.")
 claude_app = typer.Typer(help="Manage Claude Code router settings.")
 skill_app = typer.Typer(help="Manage Claude Code skills (npm packages).")
+runtime_app = typer.Typer(help="Manage container runtime (docker/podman).")
 app.add_typer(mount_app, name="mount")
 app.add_typer(network_app, name="network")
 app.add_typer(claude_app, name="claude")
 app.add_typer(skill_app, name="skill")
+app.add_typer(runtime_app, name="runtime")
 
 
 # ── Helpers ─────────────────────────────────────────────────
@@ -54,8 +56,16 @@ def _load() -> tuple[LabboxConfig, Path]:
     return load_config(p), p
 
 
-def _compose_cmd() -> list[str]:
-    """Return the base command for docker compose, detecting plugin vs standalone."""
+def _compose_cmd(runtime: str = "docker") -> list[str]:
+    """Return the base command for compose, detecting plugin vs standalone.
+
+    Supports both docker and podman runtimes.
+    """
+    if runtime == "podman":
+        if shutil.which("podman-compose"):
+            return ["podman-compose"]
+        return ["podman", "compose"]
+    # docker runtime
     if shutil.which("docker-compose"):
         return ["docker-compose"]
     return ["docker", "compose"]
@@ -91,9 +101,13 @@ python = ">=3.12"
 def init(
     name: Annotated[str, typer.Argument(help="Project name")],
     cuda: Annotated[bool, typer.Option(help="Enable CUDA support")] = False,
+    runtime: Annotated[str, typer.Option(help="Container runtime: docker or podman")] = "podman",
     directory: Annotated[Optional[str], typer.Option("--dir", "-d", help="Target directory (default: ./{name})")] = None,
 ):
     """Create a new labbox project with default configuration."""
+    if runtime not in ("docker", "podman"):
+        typer.echo(f"Error: unsupported runtime '{runtime}'. Use 'docker' or 'podman'.", err=True)
+        raise typer.Exit(1)
     root = Path(directory or f"./{name}").resolve()
     if root.exists() and (root / CONFIG_FILENAME).exists():
         typer.confirm(f"{root / CONFIG_FILENAME} already exists. Overwrite?", abort=True)
@@ -102,6 +116,7 @@ def init(
 
     cfg = LabboxConfig(
         project=name,
+        runtime=runtime,
         container=ContainerConfig(cuda=cuda),
     )
     cfg_path = root / CONFIG_FILENAME
@@ -124,7 +139,7 @@ def init(
 
 @app.command()
 def build():
-    """Regenerate Dockerfile, docker-compose.yml, devcontainer.json, and CLAUDE.md."""
+    """Regenerate Dockerfile, compose file, devcontainer.json, and CLAUDE.md."""
     cfg, cfg_path = _load()
     root = cfg_path.parent
     files = generate_all(cfg, root)
@@ -141,10 +156,10 @@ def up(
     detach: Annotated[bool, typer.Option("--detach", "-d", help="Run in background")] = False,
     build_flag: Annotated[bool, typer.Option("--build/--no-build", help="Rebuild image before starting")] = True,
 ):
-    """Start the labbox container (wraps docker compose up)."""
+    """Start the labbox container (wraps docker/podman compose up)."""
     cfg, cfg_path = _load()
     root = cfg_path.parent
-    cmd = [*_compose_cmd(), "-f", str(root / cfg.paths.compose), "up"]
+    cmd = [*_compose_cmd(cfg.runtime), "-f", str(root / cfg.paths.compose), "up"]
     if build_flag:
         cmd.append("--build")
     if detach:
@@ -154,11 +169,11 @@ def up(
 
 @app.command()
 def down():
-    """Stop the labbox container (wraps docker compose down)."""
+    """Stop the labbox container (wraps docker/podman compose down)."""
     cfg, cfg_path = _load()
     root = cfg_path.parent
     subprocess.run(
-        [*_compose_cmd(), "-f", str(root / cfg.paths.compose), "down"],
+        [*_compose_cmd(cfg.runtime), "-f", str(root / cfg.paths.compose), "down"],
         cwd=str(root),
     )
 
@@ -169,6 +184,7 @@ def status():
     cfg, cfg_path = _load()
     typer.echo(f"Project:    {cfg.project}")
     typer.echo(f"Config:     {cfg_path}")
+    typer.echo(f"Runtime:    {cfg.runtime}")
     typer.echo(f"CUDA:       {cfg.container.cuda_enabled}")
     typer.echo(f"Base image: {cfg.container.effective_base_image}")
     typer.echo(f"Resources:  {cfg.container.resources.memory} RAM, {cfg.container.resources.cpus} CPUs")
@@ -306,7 +322,7 @@ def run(
 
     result = subprocess.run(
         [
-            *_compose_cmd(),
+            *_compose_cmd(cfg.runtime),
             "-f", str(root / cfg.paths.compose),
             "exec", "labbox",
             "claude",
@@ -345,7 +361,7 @@ def shell():
     """Open an interactive shell inside the running labbox container."""
     cfg, cfg_path = _load()
     subprocess.run(
-        [*_compose_cmd(), "-f", str(cfg_path.parent / cfg.paths.compose),
+        [*_compose_cmd(cfg.runtime), "-f", str(cfg_path.parent / cfg.paths.compose),
          "exec", "labbox", "bash"],
         cwd=str(cfg_path.parent),
     )
@@ -389,7 +405,7 @@ def logs(
 
 @app.command()
 def validate():
-    """Run pre-flight checks: config, mount paths, Docker availability, CUDA, router URL."""
+    """Run pre-flight checks: config, mount paths, container runtime, CUDA, router URL."""
     cfg, _ = _load()
     ok = True
 
@@ -402,13 +418,14 @@ def validate():
         else:
             typer.echo(f"  [ OK ] Mount '{name}': {p}")
 
-    # Docker daemon
-    result = subprocess.run(["docker", "info"], capture_output=True)
+    # Container runtime daemon
+    runtime = cfg.runtime
+    result = subprocess.run([runtime, "info"], capture_output=True)
     if result.returncode != 0:
-        typer.echo("  [FAIL] Docker daemon is not running.", err=True)
+        typer.echo(f"  [FAIL] {runtime} daemon is not running.", err=True)
         ok = False
     else:
-        typer.echo("  [ OK ] Docker daemon is running.")
+        typer.echo(f"  [ OK ] {runtime} daemon is running.")
 
     # CUDA availability
     if cfg.container.cuda_enabled:
@@ -512,7 +529,7 @@ def skill_enable(
     cfg.claude.skills.append(package)
     _save_and_echo(cfg, cfg_path)
     typer.echo(f"Enabled skill: {package}")
-    typer.echo("Note: skills are installed during 'docker build' using the host network — no labbox allowlist entry needed.")
+    typer.echo("Note: skills are installed during image build using the host network — no labbox allowlist entry needed.")
     typer.echo("Run 'labbox build' to regenerate Dockerfile, then rebuild the image.")
 
 
@@ -541,6 +558,31 @@ def skill_ls():
     typer.echo("Enabled skills:")
     for s in cfg.claude.skills:
         typer.echo(f"  {s}")
+
+
+# ── Runtime subcommands ────────────────────────────────────
+
+
+@runtime_app.command("set")
+def runtime_set(
+    runtime: Annotated[str, typer.Argument(help="Container runtime: docker or podman")],
+):
+    """Switch the container runtime between docker and podman."""
+    if runtime not in ("docker", "podman"):
+        typer.echo(f"Error: unsupported runtime '{runtime}'. Use 'docker' or 'podman'.", err=True)
+        raise typer.Exit(1)
+    cfg, cfg_path = _load()
+    cfg.runtime = runtime
+    _save_and_echo(cfg, cfg_path)
+    typer.echo(f"Runtime set to: {runtime}")
+    typer.echo("Run 'labbox build' to regenerate container config.")
+
+
+@runtime_app.command("show")
+def runtime_show():
+    """Show the current container runtime."""
+    cfg, _ = _load()
+    typer.echo(f"Runtime: {cfg.runtime}")
 
 
 # ── Entry point ─────────────────────────────────────────────

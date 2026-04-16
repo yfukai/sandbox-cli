@@ -1,4 +1,4 @@
-"""Tests for docker-executing CLI commands: up, down, shell, logs."""
+"""Tests for docker/podman-executing CLI commands: up, down, shell, logs."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ runner = CliRunner()
 
 @pytest.fixture
 def project_dir(tmp_path, monkeypatch):
-    """Initialize a labbox project, cd into it, and return its path."""
+    """Initialize a labbox project (default: podman), cd into it, and return its path."""
     d = tmp_path / "test_proj"
     result = runner.invoke(app, ["init", "test_proj", "--dir", str(d)])
     assert result.exit_code == 0, result.output
@@ -23,14 +23,25 @@ def project_dir(tmp_path, monkeypatch):
     return d
 
 
+@pytest.fixture
+def docker_project_dir(tmp_path, monkeypatch):
+    """Initialize a labbox project with docker runtime."""
+    d = tmp_path / "test_proj_docker"
+    result = runner.invoke(app, ["init", "test_proj_docker", "--runtime", "docker", "--dir", str(d)])
+    assert result.exit_code == 0, result.output
+    monkeypatch.chdir(d)
+    return d
+
+
 def _assert_compose_prefix(cmd: list[str]) -> None:
     """Assert cmd starts with a valid compose invocation and uses -f."""
-    # Either ["docker-compose", "-f", ...] or ["docker", "compose", "-f", ...]
-    if cmd[0] == "docker-compose":
+    # docker-compose, docker compose, podman-compose, or podman compose
+    if cmd[0] in ("docker-compose", "podman-compose"):
         assert cmd[1] == "-f"
-    else:
-        assert cmd[:2] == ["docker", "compose"]
+    elif cmd[:2] == ["docker", "compose"] or cmd[:2] == ["podman", "compose"]:
         assert cmd[2] == "-f"
+    else:
+        pytest.fail(f"Unexpected compose prefix: {cmd[:3]}")
 
 
 def _compose_file_path(cmd: list[str]) -> str:
@@ -42,7 +53,7 @@ def _compose_file_path(cmd: list[str]) -> str:
 # ── up ───────────────────────────────────────────────────────
 
 
-def test_up_invokes_docker_compose_up(project_dir):
+def test_up_invokes_docker_compose_up(docker_project_dir):
     with patch("subprocess.run") as mock_run:
         result = runner.invoke(app, ["up"])
     assert result.exit_code == 0
@@ -52,7 +63,7 @@ def test_up_invokes_docker_compose_up(project_dir):
     assert "--build" in cmd
 
 
-def test_up_detach_appends_d_flag(project_dir):
+def test_up_detach_appends_d_flag(docker_project_dir):
     with patch("subprocess.run") as mock_run:
         result = runner.invoke(app, ["up", "--detach"])
     assert result.exit_code == 0
@@ -63,7 +74,7 @@ def test_up_detach_appends_d_flag(project_dir):
     assert d_idx > up_idx
 
 
-def test_up_no_build_omits_build_flag(project_dir):
+def test_up_no_build_omits_build_flag(docker_project_dir):
     with patch("subprocess.run") as mock_run:
         result = runner.invoke(app, ["up", "--no-build"])
     assert result.exit_code == 0
@@ -71,7 +82,7 @@ def test_up_no_build_omits_build_flag(project_dir):
     assert "--build" not in cmd
 
 
-def test_up_compose_file_path_is_absolute(project_dir):
+def test_up_compose_file_path_is_absolute(docker_project_dir):
     with patch("subprocess.run") as mock_run:
         runner.invoke(app, ["up"])
     cmd = mock_run.call_args[0][0]
@@ -81,7 +92,7 @@ def test_up_compose_file_path_is_absolute(project_dir):
 # ── down ─────────────────────────────────────────────────────
 
 
-def test_down_invokes_docker_compose_down(project_dir):
+def test_down_invokes_docker_compose_down(docker_project_dir):
     with patch("subprocess.run") as mock_run:
         result = runner.invoke(app, ["down"])
     assert result.exit_code == 0
@@ -90,7 +101,7 @@ def test_down_invokes_docker_compose_down(project_dir):
     assert "down" in cmd
 
 
-def test_down_compose_file_path_is_absolute(project_dir):
+def test_down_compose_file_path_is_absolute(docker_project_dir):
     with patch("subprocess.run") as mock_run:
         runner.invoke(app, ["down"])
     cmd = mock_run.call_args[0][0]
@@ -100,7 +111,7 @@ def test_down_compose_file_path_is_absolute(project_dir):
 # ── shell ────────────────────────────────────────────────────
 
 
-def test_shell_invokes_docker_compose_exec_bash(project_dir):
+def test_shell_invokes_docker_compose_exec_bash(docker_project_dir):
     with patch("subprocess.run") as mock_run:
         result = runner.invoke(app, ["shell"])
     assert result.exit_code == 0
@@ -114,7 +125,7 @@ def test_shell_invokes_docker_compose_exec_bash(project_dir):
 # ── _compose_cmd detection ───────────────────────────────────
 
 
-def test_compose_cmd_prefers_standalone(project_dir):
+def test_compose_cmd_prefers_standalone(docker_project_dir):
     """When docker-compose exists on PATH, it should be used."""
     with patch("shutil.which", return_value="/usr/bin/docker-compose"):
         with patch("subprocess.run") as mock_run:
@@ -123,7 +134,7 @@ def test_compose_cmd_prefers_standalone(project_dir):
         assert cmd[0] == "docker-compose"
 
 
-def test_compose_cmd_falls_back_to_plugin(project_dir):
+def test_compose_cmd_falls_back_to_plugin(docker_project_dir):
     """When docker-compose is not on PATH, fall back to docker compose."""
     with patch("shutil.which", return_value=None):
         with patch("subprocess.run") as mock_run:
@@ -185,3 +196,55 @@ def test_logs_follow_uses_tail_f(project_dir):
 
     cmd = mock_run.call_args[0][0]
     assert "-f" in cmd
+
+
+# ── podman runtime ──────────────────────────────────────────
+
+
+def test_podman_up_invokes_podman_compose(project_dir):
+    with patch("shutil.which", return_value=None):
+        with patch("subprocess.run") as mock_run:
+            result = runner.invoke(app, ["up"])
+    assert result.exit_code == 0
+    cmd = mock_run.call_args[0][0]
+    assert cmd[:2] == ["podman", "compose"]
+    assert "up" in cmd
+
+
+def test_podman_down_invokes_podman_compose(project_dir):
+    with patch("shutil.which", return_value=None):
+        with patch("subprocess.run") as mock_run:
+            result = runner.invoke(app, ["down"])
+    assert result.exit_code == 0
+    cmd = mock_run.call_args[0][0]
+    assert cmd[:2] == ["podman", "compose"]
+    assert "down" in cmd
+
+
+def test_podman_compose_prefers_standalone(project_dir):
+    """When podman-compose exists on PATH, it should be used."""
+    with patch("shutil.which", return_value="/usr/bin/podman-compose"):
+        with patch("subprocess.run") as mock_run:
+            runner.invoke(app, ["up"])
+        cmd = mock_run.call_args[0][0]
+        assert cmd[0] == "podman-compose"
+
+
+def test_podman_compose_falls_back_to_plugin(project_dir):
+    """When podman-compose is not on PATH, fall back to podman compose."""
+    with patch("shutil.which", return_value=None):
+        with patch("subprocess.run") as mock_run:
+            runner.invoke(app, ["up"])
+        cmd = mock_run.call_args[0][0]
+        assert cmd[:2] == ["podman", "compose"]
+
+
+def test_podman_shell_invokes_podman_compose_exec(project_dir):
+    with patch("shutil.which", return_value=None):
+        with patch("subprocess.run") as mock_run:
+            result = runner.invoke(app, ["shell"])
+    assert result.exit_code == 0
+    cmd = mock_run.call_args[0][0]
+    assert cmd[:2] == ["podman", "compose"]
+    assert "exec" in cmd
+    assert "bash" in cmd

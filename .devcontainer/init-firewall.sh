@@ -42,7 +42,12 @@ ipset create allowed-domains hash:net
 
 # Fetch GitHub meta information and aggregate + add their IP ranges
 echo "Fetching GitHub IP ranges..."
-gh_ranges=$(curl -s https://api.github.com/meta)
+if [ -n "${GH_TOKEN:-}" ]; then
+  gh_ranges=$(curl -s -H "Authorization: Bearer ${GH_TOKEN}" https://api.github.com/meta)
+else
+  gh_ranges=$(curl -s https://api.github.com/meta)
+fi
+
 if [ -z "$gh_ranges" ]; then
     echo "ERROR: Failed to fetch GitHub IP ranges"
     exit 1
